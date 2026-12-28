@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a0f0a">
+<meta name="description" content="Angaara — QR menu ordering. Customer order kare, manager accept kare, khana khao, jaate samay paise do.">
+<title>Angaara — QR Menu</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+</head>
+<body>
+
+<!-- ============ MODE CHOOSER ============ -->
+<section id="modeChooser" class="chooser">
+  <div class="chooser-hero">
+    <div class="flame">🔥</div>
+    <h1>Angaara</h1>
+    <p class="tagline">QR Menu • Bina App • Khao pehle, paise jaate samay</p>
+    <div class="steam" aria-hidden="true"><span></span><span></span><span></span></div>
+  </div>
+  <div class="chooser-cards">
+    <button class="mode-card customer" id="chooseCustomer">
+      <span class="mode-emoji">🍽️</span>
+      <span class="mode-title">Customer Mode</span>
+      <span class="mode-sub">Menu dekho, order karo, apna order status dekho</span>
+    </button>
+    <button class="mode-card manager" id="chooseManager">
+      <span class="mode-emoji">👨‍🍳</span>
+      <span class="mode-title">Manager / Staff Mode</span>
+      <span class="mode-sub">Live orders, accept / ready, payment aur bills</span>
+      <span class="mode-lock">🔒 PIN protected</span>
+    </button>
+  </div>
+  <p class="chooser-note" id="syncNote"></p>
+</section>
+
+<!-- ============ CUSTOMER ============ -->
+<section id="customerView" class="view hidden">
+  <header class="topbar">
+    <div class="brand">🔥 Angaara</div>
+    <button class="ghost-btn" id="custSwitchMode">Mode Badlo</button>
+  </header>
+
+  <!-- Processing-time / status banner: hamesha home par, bada aur saaf -->
+  <div id="custBanner"></div>
+
+  <div class="hero">
+    <h2>Tandoor se seedha<br>aapki table par</h2>
+    <p>Menu chuno, order karo — khana kha ke jaate samay paise do.</p>
+    <div class="steam" aria-hidden="true"><span></span><span></span><span></span></div>
+  </div>
+
+  <div class="controls">
+    <input id="searchInput" type="search" placeholder="🔍 Dish search karo… (biryani, paneer…)" autocomplete="off">
+    <label class="veg-toggle"><input type="checkbox" id="vegOnly"> <span class="veg-dot"></span> Sirf Veg</label>
+  </div>
+  <div class="chips" id="categoryChips"></div>
+
+  <h3 class="section-title" id="bestTitle">⭐ Logon ke Favourite</h3>
+  <div class="rail" id="bestsellerRail"></div>
+
+  <h3 class="section-title">📋 Pura Menu</h3>
+  <div class="menu-grid" id="menuGrid"></div>
+  <p class="empty hidden" id="menuEmpty">Koi dish nahi mili. Search badal kar dekho.</p>
+
+  <div class="service-box">
+    <h3>🛎️ Kuch chahiye?</h3>
+    <div class="service-btns">
+      <button data-service="waiter">🙋 Waiter bulao</button>
+      <button data-service="water">💧 Paani chahiye</button>
+      <button data-service="bill">🧾 Bill lao</button>
+    </div>
+  </div>
+
+  <div id="trackerSection"></div>
+
+  <nav class="bottom-nav">
+    <button data-nav="menu" class="active">🍽️<span>Menu</span></button>
+    <button data-nav="orders">📦<span>Mera Order</span><em id="orderBadge" class="badge hidden"></em></button>
+    <button data-nav="cart">🛒<span>Cart</span><em id="cartBadge" class="badge hidden"></em></button>
+  </nav>
+</section>
+
+<!-- ============ MANAGER PIN GATE ============ -->
+<section id="pinGate" class="view hidden">
+  <header class="topbar">
+    <div class="brand">🔥 Angaara</div>
+    <button class="ghost-btn" id="pinBack">← Wapas</button>
+  </header>
+  <div class="pin-box">
+    <div class="mode-emoji">👨‍🍳</div>
+    <h2>Manager / Staff Mode</h2>
+    <p>Andar jaane ke liye PIN daalo</p>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" autocomplete="off">
+    <p class="pin-hint" id="pinHint"></p>
+    <p class="error hidden" id="pinError">Galat PIN hai, dobara try karo.</p>
+    <button class="primary-btn" id="pinSubmit">Kholo →</button>
+  </div>
+</section>
+
+<!-- ============ MANAGER ============ -->
+<section id="managerView" class="view hidden">
+  <header class="topbar">
+    <div class="brand">👨‍🍳 Manager Dashboard</div>
+    <div>
+      <button class="ghost-btn" id="mgrSwitchMode">Mode Badlo</button>
+      <button class="ghost-btn" id="mgrLock">🔒 Lock</button>
+    </div>
+  </header>
+
+  <div class="stats" id="mgrStats"></div>
+
+  <div class="chips mgr-tabs" id="mgrTabs">
+    <button data-tab="live" class="chip active">🔴 Live Orders <em id="liveCount"></em></button>
+    <button data-tab="pending" class="chip">💰 Payment Pending <em id="pendingCount"></em></button>
+    <button data-tab="bills" class="chip">🧾 Bills Record</button>
+    <button data-tab="requests" class="chip">🛎️ Requests <em id="reqCount"></em></button>
+    <button data-tab="menu" class="chip">📋 Menu Manage</button>
+    <button data-tab="settings" class="chip">⚙️ Settings</button>
+  </div>
+
+  <div id="mgrContent"></div>
+</section>
+
+<!-- ============ DISH MODAL ============ -->
+<div id="dishModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" id="dishSheet"></div>
+</div>
+
+<!-- ============ CART DRAWER ============ -->
+<div id="cartDrawer" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" id="cartSheet"></div>
+</div>
+
+<!-- ============ SERVICE TABLE MODAL ============ -->
+<div id="serviceModal" class="modal hidden" role="dialog" aria-modal="true">
+  <div class="modal-backdrop" data-close></div>
+  <div class="sheet" id="serviceSheet"></div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<div id="confetti" aria-hidden="true"></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
