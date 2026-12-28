@@ -24,41 +24,46 @@ const ADDONS = [
 ];
 const SPICE = ["Kam Teekha", "Medium", "Full Teekha 🌶️"];
 
+const MENU_VERSION = 2; // bump: purana emoji menu -> original photo menu
 function seedMenu() {
-  const g = [
-    "linear-gradient(135deg,#8a3a00,#e06500)", "linear-gradient(135deg,#6b1d1d,#b03a2e)",
-    "linear-gradient(135deg,#7a4a00,#d99a00)", "linear-gradient(135deg,#1c5c3a,#2e9e5b)",
-    "linear-gradient(135deg,#5c2100,#93390a)", "linear-gradient(135deg,#4a2a6b,#7d4fa3)"
-  ];
+  // [name, price, category, veg, bestseller, spicy(0-3), description, imageKey, photo]
   const raw = [
-    ["Paneer Tikka Angaara", "Smoky tandoori paneer, capsicum, pyaaz", 249, "Starters", true, true, "🧀"],
-    ["Chicken Tikka", "Dahi-masala marinade, koyla smoke", 299, "Starters", false, true, "🍗"],
-    ["Hara Bhara Kebab", "Palak, matar, aloo ke crispy kebab", 199, "Starters", true, false, "🥦"],
-    ["Crispy Corn", "Chatpata crispy corn, peri peri dust", 179, "Starters", true, false, "🌽"],
-    ["Butter Chicken", "Creamy tomato makhani, kasuri methi", 349, "Main Course", false, true, "🍛"],
-    ["Paneer Butter Masala", "Rich makhani gravy, fresh cream", 289, "Main Course", true, true, "🧀"],
-    ["Dal Tadka Fry", "Desi ghee tadka, lehsun mirchi", 219, "Main Course", true, false, "🍲"],
-    ["Kadhai Chicken", "Shimla mirch, kadhai masala", 329, "Main Course", false, false, "🥘"],
-    ["Mix Veg Handi", "Seasonal sabzi, handi style", 229, "Main Course", true, false, "🥗"],
-    ["Chicken Dum Biryani", "Seeraga samba chawal, raita saath", 299, "Biryani & Rice", false, true, "🍚"],
-    ["Veg Dum Biryani", "Sabzi, kesar, birista pyaaz", 239, "Biryani & Rice", true, false, "🍚"],
-    ["Jeera Rice", "Basmati, desi ghee jeera", 149, "Biryani & Rice", true, false, "🍙"],
-    ["Butter Naan", "Tandoor fresh, butter laga", 49, "Breads", true, true, "🫓"],
-    ["Garlic Naan", "Lehsun, hara dhaniya", 69, "Breads", true, false, "🫓"],
-    ["Tandoori Roti", "Atta roti, tandoor se", 25, "Breads", true, false, "🫓"],
-    ["Masala Papad", "Pyaaz tamatar masala papad", 79, "Starters", true, false, "🍘"],
-    ["Gulab Jamun (4 pc)", "Garam gulab jamun, elaichi chaashni", 119, "Desserts & Drinks", true, true, "🍮"],
-    ["Sweet Lassi", "Malai wali Punjabi lassi", 99, "Desserts & Drinks", true, false, "🥛"]
+    ["Paneer Tikka Angaara", 249, "Starters", true, true, 2, "Smoky tandoor-grilled paneer, mint chutney, onion laccha", "paneer-tikka", "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=800&q=80"],
+    ["Chicken Tikka", 299, "Starters", false, false, 2, "Charcoal-kissed chicken, kasundi mustard, lemon", "chicken-tikka", "https://images.unsplash.com/photo-1626074353765-517a681e40be?auto=format&fit=crop&w=800&q=80"],
+    ["Crispy Corn Salt & Pepper", 199, "Starters", true, false, 1, "Golden crunchy corn, cracked pepper, spring onion", "crispy-corn", "https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=800&q=80"],
+    ["Hara Bhara Kebab", 219, "Starters", true, false, 0, "Spinach, peas & potato patties, beetroot mayo", "hara-bhara-kebab", "https://images.unsplash.com/photo-1603360946369-dc9bb6258143?auto=format&fit=crop&w=800&q=80"],
+    ["Butter Chicken", 349, "Main Course", false, true, 1, "Old-Delhi style creamy tomato makhani, kasuri methi", "butter-chicken", "https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=800&q=80"],
+    ["Paneer Butter Masala", 289, "Main Course", true, true, 1, "Silky makhani gravy, fresh cream swirl, coriander", "paneer-butter-masala", "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=800&q=80"],
+    ["Dal Makhani", 249, "Main Course", true, false, 0, "Slow-simmered black dal, white butter, overnight tadka", "dal-makhani", "https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=800&q=80"],
+    ["Mutton Rogan Josh", 399, "Main Course", false, false, 3, "Kashmiri chilli curry, tender mutton, garam masala", "mutton-rogan-josh", "https://images.unsplash.com/photo-1596797038530-2c107229654b?auto=format&fit=crop&w=800&q=80"],
+    ["Hyderabadi Chicken Biryani", 329, "Biryani & Rice", false, true, 3, "Dum-cooked basmati, mirchi ka salan, raita", "chicken-biryani", "https://images.unsplash.com/photo-1631515243349-e0cb75fb8d3a?auto=format&fit=crop&w=800&q=80"],
+    ["Subz Dum Biryani", 249, "Biryani & Rice", true, false, 2, "Garden vegetables layered with saffron rice, raita", "veg-biryani", "https://images.unsplash.com/photo-1512058564366-18510be2db19?auto=format&fit=crop&w=800&q=80"],
+    ["Butter Naan", 60, "Breads", true, false, 0, "Pillow-soft tandoor naan, melted white butter", "butter-naan", "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80&crop=bottom"],
+    ["Garlic Naan", 80, "Breads", true, true, 0, "Roasted garlic, coriander, butter glaze", "garlic-naan", "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80&crop=top"],
+    ["Masala Dosa", 179, "South & Chinese", true, false, 1, "Crisp golden dosa, spiced aloo, sambar & chutneys", "masala-dosa", "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80"],
+    ["Veg Hakka Noodles", 199, "South & Chinese", true, false, 1, "Wok-tossed noodles, crunchy vegetables, burnt garlic", "hakka-noodles", "https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&w=800&q=80"],
+    ["Gulab Jamun (4 pc)", 120, "Desserts & Drinks", true, true, 0, "Warm khoya jamun, rose-cardamom syrup", "gulab-jamun", "https://images.unsplash.com/photo-1666190092159-3171cf0fbb12?auto=format&fit=crop&w=800&q=80"],
+    ["Virgin Mint Mojito", 99, "Desserts & Drinks", true, false, 0, "Mint, lime, soda — thanda aur fresh", "virgin-mojito", "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?auto=format&fit=crop&w=800&q=80"],
+    ["Cold Coffee", 149, "Desserts & Drinks", true, false, 0, "Blended thick, chocolate drizzle, ice-cream scoop", "cold-coffee", "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=800&q=80"],
+    ["Sweet Punjabi Lassi", 99, "Desserts & Drinks", true, false, 0, "Thick curd, malai top, elaichi dust", "sweet-lassi", "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=800&q=80"]
   ];
   return raw.map((r, i) => ({
-    id: "dish" + (i + 1), name: r[0], desc: r[1], price: r[2], cat: r[3],
-    veg: r[4], bestseller: r[5], emoji: r[6], grad: g[i % g.length], soldOut: false
+    id: "dish" + (i + 1), name: r[0], price: r[1], cat: r[2],
+    veg: r[3], bestseller: r[4], spicy: r[5], desc: r[6],
+    imageKey: r[7], img: r[8], emoji: "🍛",
+    grad: "linear-gradient(135deg,#8a3a00,#e06500)", soldOut: false
   }));
+}
+function dishImg(d, cls) {
+  if (!d || !d.img) return "";
+  return '<img class="' + (cls || "") + '" src="' + esc(d.img) + '" alt="' + esc(d.name) +
+    '" loading="lazy" onerror="this.style.display=\'none\'">';
 }
 
 function defaultState() {
   return {
     menu: seedMenu(),
+    menuVersion: MENU_VERSION,
     orders: [],
     serviceRequests: [],
     settings: { defaultMinutes: 20, pin: "1234", pinIsDefault: true },
@@ -68,6 +73,16 @@ function defaultState() {
 }
 
 /* ---------------- State load / save / sync ---------------- */
+/* Purana state (emoji menu) -> original photo menu.
+   Orders/bills/settings/PIN bache rehte hain; manager ki custom dishes bhi. */
+function migrateState(s) {
+  if (!s || (s.menuVersion || 1) >= MENU_VERSION) return false;
+  const custom = (s.menu || []).filter((d) => String(d.id).startsWith("dish_"));
+  s.menu = seedMenu().concat(custom);
+  s.menuVersion = MENU_VERSION;
+  return true;
+}
+
 let state = loadLocal() || defaultState();
 
 function loadLocal() {
@@ -77,6 +92,7 @@ function loadLocal() {
     const s = JSON.parse(raw);
     if (!s || !Array.isArray(s.menu) || !Array.isArray(s.orders)) return null;
     s.serviceRequests = s.serviceRequests || [];
+    s._migrated = migrateState(s);
     s.settings = Object.assign({ defaultMinutes: 20, pin: "1234", pinIsDefault: true }, s.settings);
     return s;
   } catch (e) { return null; }
@@ -135,9 +151,11 @@ function pullFromSupabase() {
       const remote = rows[0].data;
       if (remote._origin === ORIGIN_ID) return;
       if ((remote._updatedAt || 0) > (state._updatedAt || 0)) {
+        const wasOldMenu = migrateState(remote);
         state = remote;
         try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
         renderAll();
+        if (wasOldMenu) saveState(); // migrated photo menu sab devices par bhej do
       }
     })
     .catch(() => {});
@@ -256,10 +274,11 @@ function orderItemsHtml(order) {
   return order.items.map((it) => {
     const addons = it.addons && it.addons.length
       ? " <span>(+" + it.addons.map((a) => esc(a.name)).join(", ") + ")</span>" : "";
-    return "• " + esc(it.name) + " × " + it.qty +
+    const thumb = it.img ? '<img class="thumb-sm" src="' + esc(it.img) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : "";
+    return '<span class="item-line">' + thumb + "<span>" + esc(it.name) + " × " + it.qty +
       (it.spice ? " <span>[" + esc(it.spice) + "]</span>" : "") + addons +
-      " — " + money(it.lineTotal);
-  }).join("<br>");
+      " — " + money(it.lineTotal) + "</span></span>";
+  }).join("");
 }
 
 /* Processing-time box — tracker ke andar bada, saaf */
@@ -300,11 +319,12 @@ function renderCustomerBanner() {
 
 function dishCardHtml(d, i) {
   return '<article class="dish' + (d.soldOut ? " soldout" : "") + '" style="animation-delay:' + Math.min(i * 45, 400) + 'ms">' +
-    '<div class="dish-visual" style="background:' + d.grad + '">' +
+    '<div class="dish-visual">' +
       '<span class="vegmark">' + (d.veg ? "🟢 Veg" : "🔴 Non-veg") + "</span>" +
-      (d.bestseller ? '<span class="bestmark">⭐ Bestseller</span>' : "") +
-      "<span>" + esc(d.emoji) + "</span></div>" +
-    '<div class="dish-body"><div class="dish-name">' + esc(d.name) + "</div>" +
+      (d.bestseller ? '<span class="bestmark">BESTSELLER</span>' : "") +
+      dishImg(d) + "</div>" +
+    '<div class="dish-body"><div class="dish-name">' + esc(d.name) +
+      (d.spicy ? ' <span class="spicy">' + "🌶️".repeat(d.spicy) + "</span>" : "") + "</div>" +
       '<div class="dish-desc">' + esc(d.desc) + "</div>" +
       '<div class="dish-row"><span class="price">' + money(d.price) + "</span>" +
       (d.soldOut
@@ -374,6 +394,8 @@ function updateBadges() {
   cb.textContent = n; cb.classList.toggle("hidden", n === 0);
   const active = myOrders().filter((o) => o.status !== "paid").length;
   ob.textContent = active; ob.classList.toggle("hidden", active === 0);
+  const obt = $("#orderBadgeTop");
+  if (obt) { obt.textContent = active; obt.classList.toggle("hidden", active === 0); }
 }
 
 function renderCustomer() {
@@ -398,7 +420,7 @@ function renderDishModal() {
   const d = modalDish;
   $("#dishSheet").innerHTML =
     '<button class="close-x" data-close>✕</button>' +
-    '<div class="sheet-visual" style="background:' + d.grad + '">' + esc(d.emoji) + "</div>" +
+    '<div class="sheet-visual">' + dishImg(d) + "</div>" +
     "<h2>" + esc(d.name) + "</h2><p class='order-items'>" + esc(d.desc) + " • " +
       (d.veg ? "🟢 Veg" : "🔴 Non-veg") + "</p>" +
     '<div class="price" style="font-size:21px">' + money(d.price) + "</div>" +
@@ -425,15 +447,35 @@ function renderDishModal() {
   $("#qtyPlus").onclick = () => { modalQty = Math.min(20, modalQty + 1); renderDishModal(); };
   $("#addToCartBtn").onclick = () => {
     cart.push({
-      key: uid("cart_"), dishId: d.id, name: d.name, emoji: d.emoji,
+      key: uid("cart_"), dishId: d.id, name: d.name, emoji: d.emoji, img: d.img || "",
       price: d.price, qty: modalQty, spice: modalSpice,
       addons: modalAddons.slice(), lineTotal: modalUnitPrice() * modalQty
     });
     saveCart();
+    flyToCart();
     closeModals();
     toast("🛒 " + d.name + " cart mein gaya!");
   };
   bindClose($("#dishSheet"));
+}
+function flyToCart() {
+  try {
+    const btn = $("#addToCartBtn"), nav = document.querySelector(".bottom-nav");
+    if (!btn || !nav) return;
+    const a = btn.getBoundingClientRect(), b = nav.getBoundingClientRect();
+    const dot = document.createElement("div");
+    dot.className = "fly-dot";
+    dot.style.left = (a.left + a.width / 2 - 10) + "px";
+    dot.style.top = (a.top + a.height / 2 - 10) + "px";
+    document.body.appendChild(dot);
+    requestAnimationFrame(() => {
+      dot.style.left = (b.left + b.width * 0.82) + "px";
+      dot.style.top = (b.top + 6) + "px";
+      dot.style.transform = "scale(.35)";
+      dot.style.opacity = ".4";
+    });
+    setTimeout(() => { dot.remove(); nav.classList.add("pulse"); setTimeout(() => nav.classList.remove("pulse"), 480); }, 680);
+  } catch (e) {}
 }
 function closeModals() {
   ["#dishModal", "#cartDrawer", "#serviceModal"].forEach((s) => $(s).classList.add("hidden"));
@@ -447,10 +489,12 @@ function openCart() { renderCart(); $("#cartDrawer").classList.remove("hidden");
 function renderCart() {
   const sub = cartSubtotal(), gst = Math.round(sub * GST_RATE), total = sub + gst;
   const lines = cart.length ? cart.map((c) =>
-    '<div class="cart-line"><div><b>' + esc(c.emoji) + " " + esc(c.name) + "</b>" +
+    '<div class="cart-line"><div class="line-main">' +
+      (c.img ? '<img class="thumb" src="' + esc(c.img) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : "") +
+      "<div><b>" + esc(c.name) + "</b>" +
       '<div class="meta">' + esc(c.spice) +
       (c.addons.length ? " • +" + c.addons.map((a) => esc(a.name)).join(", ") : "") +
-      " • " + money(c.lineTotal / c.qty) + " / plate</div></div>" +
+      " • " + money(c.lineTotal / c.qty) + " / plate</div></div></div>" +
       '<div style="text-align:right"><div class="mini-qty">' +
         '<button data-cart-minus="' + c.key + '">−</button><b>' + c.qty + "</b>" +
         '<button data-cart-plus="' + c.key + '">+</button></div>' +
@@ -503,7 +547,7 @@ function placeOrder() {
     code: "ANG-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
     table: selectedTable,
     items: cart.map((c) => ({
-      dishId: c.dishId, name: c.name, emoji: c.emoji, price: c.price,
+      dishId: c.dishId, name: c.name, emoji: c.emoji, img: c.img || "", price: c.price,
       qty: c.qty, spice: c.spice, addons: c.addons, lineTotal: c.lineTotal
     })),
     subtotal: sub, gst: gst, total: sub + gst,
@@ -746,13 +790,13 @@ function menuManageHtml() {
     '<div class="form-box"><h3>➕ Nayi dish add karo</h3>' +
       '<input id="newDishName" placeholder="Dish ka naam (e.g. Veg Kolhapuri)">' +
       '<div class="form-grid"><input id="newDishPrice" type="number" min="1" placeholder="Price ₹">' +
-      '<input id="newDishEmoji" placeholder="Emoji 🍛" maxlength="4"></div>' +
+      '<input id="newDishImg" placeholder="Photo URL (optional)"></div>' +
       '<div class="form-grid"><input id="newDishCat" placeholder="Category (Main Course)">' +
       '<select id="newDishVeg"><option value="veg">🟢 Veg</option><option value="nonveg">🔴 Non-veg</option></select></div>' +
       '<input id="newDishDesc" placeholder="Chhoti si description">' +
       '<button class="primary-btn" id="addDishBtn">Dish Add Karo</button></div>' +
     state.menu.map((d) =>
-      '<div class="menu-edit-row"><span class="em">' + esc(d.emoji) + '</span>' +
+      '<div class="menu-edit-row"><span class="em">' + dishImg(d) + '</span>' +
         '<div class="grow"><b>' + esc(d.name) + "</b>" +
         '<div class="order-items" style="margin:0">' + esc(d.cat) + " • " + (d.veg ? "🟢 Veg" : "🔴 Non-veg") +
         (d.soldOut ? " • <b style='color:var(--red)'>SOLD OUT</b>" : "") + "</div></div>" +
@@ -782,7 +826,7 @@ function bindMenuManage() {
     if (!name || !price) { toast("Dish ka naam aur price zaroor daalo"); return; }
     state.menu.push({
       id: uid("dish_"), name: name, price: price,
-      emoji: $("#newDishEmoji").value.trim() || "🍛",
+      emoji: "🍛", img: $("#newDishImg").value.trim() || "", spicy: 0, imageKey: "custom",
       cat: $("#newDishCat").value.trim() || "Main Course",
       veg: $("#newDishVeg").value === "veg",
       desc: $("#newDishDesc").value.trim() || "Chef special",
@@ -919,8 +963,8 @@ function bindEvents() {
     if (backdrop) closeModals();
   });
 
-  $$(".bottom-nav button").forEach((b) => b.onclick = () => {
-    $$(".bottom-nav button").forEach((x) => x.classList.toggle("active", x === b));
+  $$(".bottom-nav button, .top-tabs button").forEach((b) => b.onclick = () => {
+    $$(".bottom-nav button, .top-tabs button").forEach((x) => x.classList.toggle("active", x.dataset.nav === b.dataset.nav));
     if (b.dataset.nav === "cart") openCart();
     else if (b.dataset.nav === "orders") $("#trackerSection").scrollIntoView({ behavior: "smooth" });
     else window.scrollTo({ top: 0, behavior: "smooth" });
@@ -931,3 +975,4 @@ function bindEvents() {
 
 bindEvents();
 showMode("chooser");
+if (state._migrated) { delete state._migrated; saveState(); }

@@ -3,9 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1a0f0a">
+<meta name="theme-color" content="#17100b">
 <meta name="description" content="Angaara — QR menu ordering. Customer order kare, manager accept kare, khana khao, jaate samay paise do.">
 <title>Angaara — QR Menu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
 </head>
@@ -13,10 +16,12 @@
 
 <!-- ============ MODE CHOOSER ============ -->
 <section id="modeChooser" class="chooser">
+  <div class="chooser-bg"><img src="https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=1200&q=80" alt="Butter chicken kadhai" onerror="this.style.display='none'"></div>
+  <div class="chooser-inner">
   <div class="chooser-hero">
-    <div class="flame">🔥</div>
+    <p class="eyebrow">QR MENU · TABLE ORDERING</p>
     <h1>Angaara</h1>
-    <p class="tagline">QR Menu • Bina App • Khao pehle, paise jaate samay</p>
+    <p class="tagline">Tandoor ki khushboo, seedha aapki table par.<br>Khao pehle, paise jaate samay.</p>
     <div class="steam" aria-hidden="true"><span></span><span></span><span></span></div>
   </div>
   <div class="chooser-cards">
@@ -33,12 +38,17 @@
     </button>
   </div>
   <p class="chooser-note" id="syncNote"></p>
+  </div>
 </section>
 
 <!-- ============ CUSTOMER ============ -->
 <section id="customerView" class="view hidden">
   <header class="topbar">
     <div class="brand">🔥 Angaara</div>
+    <nav class="top-tabs">
+      <button data-nav="menu" class="active">Menu</button>
+      <button data-nav="orders">Mere Orders<em id="orderBadgeTop" class="badge hidden"></em></button>
+    </nav>
     <button class="ghost-btn" id="custSwitchMode">Mode Badlo</button>
   </header>
 
@@ -46,9 +56,15 @@
   <div id="custBanner"></div>
 
   <div class="hero">
-    <h2>Tandoor se seedha<br>aapki table par</h2>
-    <p>Menu chuno, order karo — khana kha ke jaate samay paise do.</p>
-    <div class="steam" aria-hidden="true"><span></span><span></span><span></span></div>
+    <img class="hero-img" src="https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=1200&q=80" alt="Butter chicken kadhai" onerror="this.style.display='none'">
+    <div class="hero-overlay"></div>
+    <div class="hero-text">
+      <p class="eyebrow">ANGAARA · TANDOOR &amp; CURRY</p>
+      <h2>Tandoor se seedha<br>aapki table par</h2>
+      <p>Menu chuno, order karo — khana kha ke jaate samay paise do.</p>
+      <div class="steam" aria-hidden="true"><span></span><span></span><span></span></div>
+    </div>
+  </div>
   </div>
 
   <div class="controls">
@@ -57,10 +73,10 @@
   </div>
   <div class="chips" id="categoryChips"></div>
 
-  <h3 class="section-title" id="bestTitle">⭐ Logon ke Favourite</h3>
+  <h3 class="section-title" id="bestTitle">Logon ke Favourite</h3>
   <div class="rail" id="bestsellerRail"></div>
 
-  <h3 class="section-title">📋 Pura Menu</h3>
+  <h3 class="section-title">Pura Menu</h3>
   <div class="menu-grid" id="menuGrid"></div>
   <p class="empty hidden" id="menuEmpty">Koi dish nahi mili. Search badal kar dekho.</p>
 
