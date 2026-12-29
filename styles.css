@@ -565,3 +565,132 @@ label.lbl{display:block;font-weight:700;margin:16px 0 8px;color:var(--text)}
 .time-box.cancelled-box{background:rgba(229,72,46,.1);border-color:rgba(229,72,46,.6)}
 .status-pill.cancelled{background:rgba(229,72,46,.15);border-color:rgba(229,72,46,.65);color:#ff9a86}
 .wrap{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
+
+/* ===== Gemini creative layer: Ember & Brass (exact layout preserved) ===== */
+:root{
+  --brass:#e2b46d; --brass-line:rgba(226,180,109,.14); --cream:#f5eadc;
+  --ease-out:cubic-bezier(.22,1,.36,1); --ease-spring:cubic-bezier(.34,1.56,.64,1);
+}
+body{color:var(--cream)}
+h1,h2,.display,.section-title{font-family:"Rozha One","Outfit",serif}
+h3{font-family:"Outfit",sans-serif;font-weight:800}
+.price,.prep-count,.time-box .count,.stat .num,.kpi .num,.order-total,.line-total,
+.bill-lines,.mins-field input,.qty-num,.mini-qty b,.cart-bar .total,.daily-total,
+.split-amt,.ring-center,.mmss{font-variant-numeric:tabular-nums}
+.dish,.order-card,.stat,.panel,.req-card,.menu-edit-row{border-color:var(--brass-line)}
+.dish{box-shadow:0 14px 34px rgba(0,0,0,.35),inset 0 1px 0 var(--brass-line)}
+.eyebrow{color:var(--brass)}
+.section-title .icon,.panel h3 .icon{color:var(--brass)}
+.mute-btn{padding:10px 12px}
+
+/* Morphing ADD (fixed size, no layout shift) */
+.morph-add{width:118px;height:46px;flex:none;justify-content:center;padding:0}
+.morph-add.in-cart{
+  display:inline-flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#2a1000;
+  border-radius:13px;font-weight:900;box-shadow:0 9px 22px rgba(229,72,46,.35);
+  animation:popIn .28s var(--ease-spring) both;overflow:hidden;
+}
+.morph-add.in-cart button{
+  width:38px;height:46px;border:0;background:transparent;color:#2a1000;
+  display:grid;place-items:center;cursor:pointer;transition:background .15s,transform .12s;
+}
+.morph-add.in-cart button:hover{background:rgba(42,16,0,.14)}
+.morph-add.in-cart button:active{transform:scale(.88)}
+.morph-add.in-cart b{font-size:17px;min-width:26px;text-align:center;font-variant-numeric:tabular-nums}
+.ember-spark{box-shadow:0 0 16px 4px rgba(255,138,0,.75),0 6px 18px rgba(255,138,0,.55)}
+.cart-bar.bounce{animation:cartBounce .6s var(--ease-spring)}
+
+/* Upsell */
+.upsell{margin:18px 0 4px;border:1px solid var(--brass-line);border-radius:18px;padding:15px 16px;
+  background:linear-gradient(140deg,rgba(226,180,109,.1),rgba(255,138,0,.05))}
+.upsell-title{font-weight:900;font-size:16.5px;display:flex;align-items:center;gap:8px;color:var(--brass);margin-bottom:11px}
+.upsell-title .icon{width:19px;height:19px}
+.upsell-row{display:flex;align-items:center;gap:13px;padding:9px 0;border-top:1px solid var(--brass-line)}
+.upsell-row:first-of-type{border-top:0}
+.upsell-row img{width:52px;height:52px;border-radius:13px;object-fit:cover;flex:none;background:var(--surface2)}
+.upsell-row .grow{flex:1;min-width:0}
+.upsell-add{width:auto;height:42px;padding:0 17px;flex:none}
+
+/* Live Tandoor Theatre */
+.theatre{display:flex;align-items:center;gap:17px;text-align:left}
+.theatre-box{text-align:left}
+.ember-ring{position:relative;width:92px;height:92px;flex:none}
+.ember-ring.small{width:64px;height:64px}
+.ember-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-track{fill:none;stroke:rgba(226,180,109,.18);stroke-width:7}
+.ring-ember{fill:none;stroke:url(#emberGrad);stroke:var(--accent);stroke-width:7;stroke-linecap:round;
+  filter:drop-shadow(0 0 7px rgba(255,138,0,.8));transition:stroke-dashoffset .9s linear}
+.theatre-ready .ring-ember{stroke:var(--mint);filter:drop-shadow(0 0 7px rgba(47,191,113,.8))}
+.ring-center{position:absolute;inset:0;display:grid;place-items:center;font-weight:900;font-size:16px;color:var(--cream);text-align:center;padding:0 8px}
+.theatre-copy{flex:1;min-width:0}
+.theatre-stage{font-family:"Rozha One",serif;font-size:20px;line-height:1.35;color:var(--cream)}
+.theatre-eta{color:var(--dim);font-size:14.5px;margin-top:6px;line-height:1.55}
+.theatre-eta b{color:var(--brass)}
+.theatre-eta .mmss{font-size:12.5px;opacity:.75;margin-left:5px}
+.late-text{color:#ff9a86}
+@media(max-width:480px){.ember-ring{width:76px;height:76px}.theatre-stage{font-size:18px}}
+
+/* Malik Pulse KPI */
+.malik-pulse{position:sticky;top:var(--topbar-h,104px);z-index:35;margin-top:18px;
+  background:rgba(23,16,11,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  padding:12px 0 10px;border-bottom:1px solid var(--brass-line)}
+.pulse-title{font-family:"Rozha One",serif;font-size:22px;display:flex;align-items:center;gap:9px;color:var(--cream)}
+.pulse-title .icon{color:var(--accent)}
+.pulse-req{margin-left:auto;font-family:"Outfit",sans-serif;font-size:13px;font-weight:800;color:var(--brass);
+  display:inline-flex;align-items:center;gap:6px;border:1px solid var(--brass-line);border-radius:999px;padding:5px 12px}
+.malik-pulse .stats{margin-top:11px}
+@media(min-width:760px){.malik-pulse .stats{grid-template-columns:repeat(4,1fr)}}
+.kpi .num{color:var(--cream)}
+.kpi .num .icon{color:var(--brass)}
+.time-chips{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
+.time-chip{border:1px solid var(--brass-line);background:var(--surface2);color:var(--dim);
+  padding:9px 18px;border-radius:999px;font-weight:900;font-size:14.5px;transition:all .16s var(--ease-out)}
+.time-chip:hover{border-color:var(--brass);color:var(--brass)}
+.time-chip.active{background:linear-gradient(135deg,var(--brass),var(--accent));color:#2a1000;border-color:transparent;
+  box-shadow:0 8px 20px rgba(255,138,0,.35)}
+.order-card{position:relative;border-left:5px solid var(--border)}
+.order-card.status-border-new{border-left-color:var(--accent);animation:fadeUp .5s var(--ease-out) both,newPulse 1.9s ease-in-out infinite}
+.order-card.status-border-preparing{border-left-color:#d4a017}
+.order-card.status-border-ready{border-left-color:var(--mint)}
+.order-card.status-border-payment_pending{border-left-color:#ffb020}
+.order-card.status-border-paid{border-left-color:rgba(47,191,113,.6)}
+.order-card.status-border-cancelled{border-left-color:rgba(229,72,46,.6)}
+@keyframes newPulse{0%,100%{box-shadow:0 14px 34px rgba(0,0,0,.32)}50%{box-shadow:0 0 24px 2px rgba(255,138,0,.4),0 14px 34px rgba(0,0,0,.32)}}
+
+/* Bill split + PAID stamp */
+.order-bill{margin:15px 0 5px}
+.split-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;
+  border:1px dashed var(--brass-line);border-radius:15px;padding:12px 15px;background:rgba(226,180,109,.06)}
+.split-box>.icon{color:var(--brass);width:20px;height:20px}
+.split-label{font-weight:900}
+.split-stepper{margin-top:0}
+.split-amt{margin-left:auto;color:var(--dim)}
+.split-amt b{color:var(--brass);font-size:17px}
+.paid-stamp{
+  position:absolute;right:16px;bottom:52px;z-index:2;pointer-events:none;
+  border:3px solid rgba(47,191,113,.85);color:#4be38e;border-radius:12px;
+  font-weight:900;letter-spacing:.12em;font-size:16px;padding:8px 15px;
+  transform:rotate(-11deg);background:rgba(6,39,15,.28);
+  animation:stampIn .5s var(--ease-spring) both;
+}
+@keyframes stampIn{0%{opacity:0;transform:rotate(-11deg) scale(2.1)}60%{opacity:1;transform:rotate(-11deg) scale(.94)}100%{opacity:1;transform:rotate(-11deg) scale(1)}}
+
+/* Service bell expanded */
+.service-grid{grid-template-columns:repeat(auto-fit,minmax(118px,1fr))}
+@media(max-width:560px){.service-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* Card entrance stagger (IntersectionObserver) */
+.dish.reveal{animation:none;opacity:0;transform:translateY(14px);
+  transition:opacity .5s var(--ease-out) var(--d,0ms),transform .5s var(--ease-out) var(--d,0ms),border-color .22s ease,box-shadow .22s ease}
+.dish.reveal.in{opacity:1;transform:translateY(0)}
+.dish.reveal.in:hover{transform:translateY(-4px)}
+
+/* Sheet background scale */
+#app{transition:transform .38s var(--ease-out),filter .38s var(--ease-out);transform-origin:50% 0}
+body.sheet-open #app{transform:scale(.96);filter:brightness(.72)}
+@media(prefers-reduced-motion:reduce){
+  .dish.reveal{opacity:1;transform:none;transition:none}
+  body.sheet-open #app{transform:none}
+  .paid-stamp{animation:none}
+}
