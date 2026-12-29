@@ -66,7 +66,7 @@ const ADDONS = [
   { name: "Less Oil", price: 0 }
 ];
 const SPICE = ["Kam Teekha", "Medium", "Full Teekha 🔥"];
-const MENU_VERSION = 3;
+const MENU_VERSION = 4;
 
 function seedMenu() {
   const raw = [
@@ -97,13 +97,95 @@ function seedMenu() {
   }));
 }
 
-/* ---------------- State load / save / sync (shape preserved) ---------------- */
+/* ---------------- State load / save / sync (merge-safe) ----------------
+   Claude review fix: whole-row overwrite se order gayab ho sakta tha.
+   Ab: pehle pull, phir merge-on-write, retry, honest sync status. */
+const STATUS_RANK = { new: 0, cancelled: 1, preparing: 2, ready: 3, payment_pending: 4, paid: 5 };
+function num(v, d) { const n = Number(v); return Number.isFinite(n) ? n : (d || 0); }
+function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+function safeId(v, fallback) {
+  const id = String(v == null ? "" : v).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+  return id || fallback;
+}
+function sanitizeState(s) {
+  if (!s || typeof s !== "object") return null;
+  if (!Array.isArray(s.menu) || !Array.isArray(s.orders)) return null;
+  s.menu = s.menu.filter((d) => d && typeof d === "object").map((d, i) => ({
+    id: safeId(d.id, "dish_custom_" + i),
+    name: String(d.name || "Dish").slice(0, 120),
+    price: Math.max(0, Math.round(num(d.price, 0))),
+    cat: String(d.cat || "Main Course").slice(0, 60),
+    veg: !!d.veg, bestseller: !!d.bestseller,
+    spicy: clamp(Math.round(num(d.spicy, 0)), 0, 3),
+    desc: String(d.desc || "").slice(0, 300),
+    imageKey: safeId(d.imageKey, "custom"),
+    img: typeof d.img === "string" && /^https:\/\//.test(d.img) ? d.img : "",
+    emoji: "🍛", grad: "linear-gradient(135deg,#8a3a00,#e06500)",
+    soldOut: !!d.soldOut
+  }));
+  s.orders = s.orders.filter((o) => o && typeof o === "object").map((o, i) => {
+    const status = Object.prototype.hasOwnProperty.call(STATUS_RANK, o.status) ? o.status : "cancelled";
+    const items = Array.isArray(o.items) ? o.items.filter((it) => it && typeof it === "object").map((it) => ({
+      dishId: safeId(it.dishId, ""), name: String(it.name || "Item").slice(0, 120),
+      emoji: "🍛", img: typeof it.img === "string" && /^https:\/\//.test(it.img) ? it.img : "",
+      price: Math.max(0, num(it.price, 0)), qty: clamp(Math.round(num(it.qty, 1)), 1, 99),
+      spice: typeof it.spice === "string" ? it.spice.slice(0, 40) : "",
+      addons: Array.isArray(it.addons) ? it.addons.filter((a) => a && a.name).map((a) => ({
+        name: String(a.name).slice(0, 60), price: Math.max(0, num(a.price, 0))
+      })) : [],
+      note: String(it.note || "").slice(0, 200),
+      lineTotal: Math.max(0, num(it.lineTotal, 0))
+    })) : [];
+    return {
+      id: safeId(o.id, "ord_restored_" + i),
+      code: String(o.code || "").slice(0, 24),
+      table: clamp(Math.round(num(o.table, 1)), 1, 12),
+      customerName: String(o.customerName || "").slice(0, 80),
+      note: String(o.note || "").slice(0, 300),
+      items: items,
+      subtotal: Math.max(0, num(o.subtotal, 0)),
+      gst: Math.max(0, num(o.gst, 0)),
+      total: Math.max(0, num(o.total, 0)),
+      status: status,
+      customerToken: String(o.customerToken || "").slice(0, 64),
+      createdAt: num(o.createdAt, Date.now()),
+      acceptedAt: o.acceptedAt ? num(o.acceptedAt, null) : null,
+      processingMinutes: o.processingMinutes ? clamp(Math.round(num(o.processingMinutes, 0)), 1, 180) : null,
+      etaAt: o.etaAt ? num(o.etaAt, null) : null,
+      readyAt: o.readyAt ? num(o.readyAt, null) : null,
+      paymentPendingAt: o.paymentPendingAt ? num(o.paymentPendingAt, null) : null,
+      paidAt: o.paidAt ? num(o.paidAt, null) : null,
+      updatedAt: num(o.updatedAt, num(o.createdAt, 0))
+    };
+  });
+  s.serviceRequests = (Array.isArray(s.serviceRequests) ? s.serviceRequests : [])
+    .filter((r) => r && typeof r === "object" && ["waiter", "water", "bill"].includes(r.type))
+    .map((r, i) => ({
+      id: safeId(r.id, "req_restored_" + i),
+      table: clamp(Math.round(num(r.table, 1)), 1, 12),
+      type: r.type, status: r.status === "done" ? "done" : "open",
+      customerToken: String(r.customerToken || "").slice(0, 64),
+      createdAt: num(r.createdAt, Date.now()),
+      updatedAt: num(r.updatedAt, num(r.createdAt, 0))
+    }));
+  s.settings = Object.assign({ defaultMinutes: 20, pin: "1234", pinIsDefault: true }, s.settings || {});
+  s.settings.defaultMinutes = clamp(Math.round(num(s.settings.defaultMinutes, 20)), 1, 180);
+  s.settings.pin = String(s.settings.pin || "1234").slice(0, 8);
+  s.settings.pinIsDefault = !!s.settings.pinIsDefault;
+  s.menuVersion = Math.round(num(s.menuVersion, 1));
+  s._updatedAt = num(s._updatedAt, 0);
+  s._menuUpdatedAt = num(s._menuUpdatedAt, 0);
+  s._settingsUpdatedAt = num(s._settingsUpdatedAt, 0);
+  s._resetAt = num(s._resetAt, 0);
+  return s;
+}
 function defaultState() {
   return {
     menu: seedMenu(), menuVersion: MENU_VERSION,
     orders: [], serviceRequests: [],
     settings: { defaultMinutes: 20, pin: "1234", pinIsDefault: true },
-    _updatedAt: 0, _origin: ORIGIN_ID
+    _updatedAt: 0, _menuUpdatedAt: 0, _settingsUpdatedAt: 0, _resetAt: 0,
+    _origin: ORIGIN_ID
   };
 }
 function migrateState(s) {
@@ -111,47 +193,146 @@ function migrateState(s) {
   const custom = (s.menu || []).filter((d) => String(d.id).startsWith("dish_"));
   s.menu = seedMenu().concat(custom);
   s.menuVersion = MENU_VERSION;
+  s._menuUpdatedAt = Date.now();
   return true;
 }
 function loadLocal() {
   try {
     const raw = localStorage.getItem(STATE_KEY);
     if (!raw) return null;
-    const s = JSON.parse(raw);
-    if (!s || !Array.isArray(s.menu) || !Array.isArray(s.orders)) return null;
-    s.serviceRequests = s.serviceRequests || [];
+    const s = sanitizeState(JSON.parse(raw));
+    if (!s) return null;
     s._migrated = migrateState(s);
-    s.settings = Object.assign({ defaultMinutes: 20, pin: "1234", pinIsDefault: true }, s.settings);
     return s;
   } catch (e) { return null; }
 }
 let state = loadLocal() || defaultState();
 
+/* Merge: orders/requests union by id — stale phone kabhi order delete nahi karega */
+function pickOrder(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const ra = STATUS_RANK[a.status] || 0, rb = STATUS_RANK[b.status] || 0;
+  if (ra !== rb) return ra > rb ? a : b;
+  return (a.updatedAt || 0) >= (b.updatedAt || 0) ? a : b;
+}
+function mergeStates(local, remote) {
+  local = sanitizeState(JSON.parse(JSON.stringify(local))) || defaultState();
+  remote = sanitizeState(JSON.parse(JSON.stringify(remote))) || defaultState();
+  const resetAt = Math.max(local._resetAt || 0, remote._resetAt || 0);
+  const byId = {};
+  remote.orders.concat(local.orders).forEach((o) => {
+    if (resetAt && (o.createdAt || 0) < resetAt) return;
+    byId[o.id] = pickOrder(byId[o.id], o);
+  });
+  const reqById = {};
+  remote.serviceRequests.concat(local.serviceRequests).forEach((r) => {
+    if (resetAt && (r.createdAt || 0) < resetAt) return;
+    const prev = reqById[r.id];
+    if (!prev) { reqById[r.id] = r; return; }
+    if (prev.status !== r.status) reqById[r.id] = prev.status === "done" ? prev : r;
+    else reqById[r.id] = (prev.updatedAt || 0) >= (r.updatedAt || 0) ? prev : r;
+  });
+  const localMenuNewer = (local.menuVersion || 0) > (remote.menuVersion || 0) ||
+    (local._menuUpdatedAt || 0) > (remote._menuUpdatedAt || 0);
+  const localSettingsNewer = (local._settingsUpdatedAt || 0) > (remote._settingsUpdatedAt || 0);
+  const merged = {
+    menu: localMenuNewer ? local.menu : remote.menu,
+    menuVersion: Math.max(local.menuVersion || 0, remote.menuVersion || 0, MENU_VERSION),
+    orders: Object.values(byId).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)),
+    serviceRequests: Object.values(reqById).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)),
+    settings: localSettingsNewer ? local.settings : remote.settings,
+    _updatedAt: Math.max(local._updatedAt || 0, remote._updatedAt || 0),
+    _menuUpdatedAt: Math.max(local._menuUpdatedAt || 0, remote._menuUpdatedAt || 0),
+    _settingsUpdatedAt: Math.max(local._settingsUpdatedAt || 0, remote._settingsUpdatedAt || 0),
+    _resetAt: resetAt,
+    _origin: ORIGIN_ID
+  };
+  migrateState(merged);
+  return sanitizeState(merged);
+}
+function statesDiffer(a, b) {
+  const strip = (s) => {
+    const c = Object.assign({}, s);
+    delete c._origin; delete c._migrated;
+    return JSON.stringify(c);
+  };
+  return strip(a) !== strip(b);
+}
+
+/* Sync status + retry machinery */
+let firstPullDone = !SUPABASE_ON;
+let pendingPush = false;
+let pushInFlight = false;
+let pullInFlight = false;
+let stateVersion = 0;
+let syncStatus = SUPABASE_ON ? "sending" : "local"; // offline | sending | synced | local
+let knownOrderIds = new Set(state.orders.map((o) => o.id));
+function syncStatusText() {
+  if (!SUPABASE_ON) return "Demo mode: ek hi device ke tabs mein sync";
+  if (syncStatus === "offline" || (typeof navigator !== "undefined" && navigator.onLine === false)) return "Offline — order phone mein save hai, net aate hi bhej denge";
+  if (syncStatus === "sending" || pendingPush || !firstPullDone) return "Bhej rahe hain…";
+  return "✓ Synced";
+}
+function updateSyncUi() {
+  document.querySelectorAll("[data-sync-status]").forEach((el) => {
+    el.textContent = syncStatusText();
+    el.classList.toggle("sync-offline", syncStatus === "offline");
+    el.classList.toggle("sync-ok", syncStatus === "synced" && !pendingPush);
+  });
+}
+function setSyncStatus(next) {
+  syncStatus = next;
+  updateSyncUi();
+}
+
 let bc = null;
 try { bc = new BroadcastChannel("angaara_sync"); } catch (e) { bc = null; }
+function adoptMerged(remote, source) {
+  const beforeIds = new Set(state.orders.map((o) => o.id));
+  const merged = mergeStates(state, remote);
+  const changed = statesDiffer(merged, state);
+  const differsFromRemote = statesDiffer(merged, remote);
+  state = merged;
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
+  const newOrders = state.orders.filter((o) => o.status === "new" && !beforeIds.has(o.id) && !knownOrderIds.has(o.id));
+  state.orders.forEach((o) => knownOrderIds.add(o.id));
+  if (newOrders.length && typeof onNewOrdersArrived === "function") onNewOrdersArrived(newOrders);
+  if (changed && typeof renderAll === "function") renderAll();
+  return { changed: changed, differsFromRemote: differsFromRemote };
+}
 if (bc) bc.onmessage = (ev) => {
   if (ev.data && ev.data.type === "state" && ev.data.origin !== ORIGIN_ID) {
     const fresh = loadLocal();
-    if (fresh) { state = fresh; renderAll(); }
+    if (fresh) adoptMerged(fresh, "bc");
   }
 };
 window.addEventListener("storage", (ev) => {
   if (ev.key === STATE_KEY) {
     const fresh = loadLocal();
-    if (fresh && fresh._origin !== ORIGIN_ID) { state = fresh; renderAll(); }
+    if (fresh && fresh._origin !== ORIGIN_ID) adoptMerged(fresh, "storage");
   }
 });
 
-let pushTimer = null;
-function saveState() {
-  state._updatedAt = Date.now();
+let pushTimer = null, retryTimer = null;
+function schedulePush(delay) {
+  if (!SUPABASE_ON) return;
+  pendingPush = true;
+  setSyncStatus(navigator.onLine === false ? "offline" : "sending");
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushToSupabase, delay == null ? 350 : delay);
+}
+function saveState(opts) {
+  opts = opts || {};
+  const now = Date.now();
+  if (opts.menu) state._menuUpdatedAt = now;
+  if (opts.settings) state._settingsUpdatedAt = now;
+  state._updatedAt = now;
   state._origin = ORIGIN_ID;
+  stateVersion++;
   try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
   if (bc) bc.postMessage({ type: "state", origin: ORIGIN_ID });
-  if (SUPABASE_ON) {
-    clearTimeout(pushTimer);
-    pushTimer = setTimeout(pushToSupabase, 350);
-  }
+  if (SUPABASE_ON) schedulePush();
 }
 function sbHeaders(extra) {
   return Object.assign({
@@ -160,38 +341,109 @@ function sbHeaders(extra) {
     "Content-Type": "application/json"
   }, extra || {});
 }
-function pushToSupabase() {
-  const url = CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/" + (CFG.supabaseTable || "app_state");
-  fetch(url, {
-    method: "POST",
-    headers: sbHeaders({ "Prefer": "resolution=merge-duplicates,return=minimal" }),
-    body: JSON.stringify([{ id: "main", data: state, updated_at: new Date().toISOString() }])
-  }).catch(() => {});
+function sbUrl() {
+  return CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/" + (CFG.supabaseTable || "app_state");
+}
+function fetchWithTimeout(url, options) {
+  options = options || {};
+  if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) {
+    options.signal = AbortSignal.timeout(8000);
+    return fetch(url, options);
+  }
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 8000);
+  options.signal = ctrl.signal;
+  return fetch(url, options).finally(() => clearTimeout(t));
+}
+function fetchRemoteState() {
+  return fetchWithTimeout(sbUrl() + "?id=eq.main&select=data", { headers: sbHeaders() })
+    .then((r) => {
+      if (!r.ok) throw new Error("pull " + r.status);
+      return r.json();
+    })
+    .then((rows) => {
+      if (!rows || !rows.length || !rows[0].data) return null;
+      return sanitizeState(rows[0].data);
+    });
 }
 function pullFromSupabase() {
-  const url = CFG.supabaseUrl.replace(/\/$/, "") + "/rest/v1/" + (CFG.supabaseTable || "app_state")
-    + "?id=eq.main&select=data";
-  fetch(url, { headers: sbHeaders() })
-    .then((r) => r.ok ? r.json() : null)
-    .then((rows) => {
-      if (!rows || !rows.length || !rows[0].data) return;
-      const remote = rows[0].data;
-      if (remote._origin === ORIGIN_ID) return;
-      if ((remote._updatedAt || 0) > (state._updatedAt || 0)) {
-        const wasOldMenu = migrateState(remote);
-        remote.settings = Object.assign({ defaultMinutes: 20, pin: "1234", pinIsDefault: true }, remote.settings);
-        remote.serviceRequests = remote.serviceRequests || [];
-        state = remote;
-        try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch (e) {}
-        renderAll();
-        if (wasOldMenu) saveState();
+  if (!SUPABASE_ON || pullInFlight) return Promise.resolve(false);
+  pullInFlight = true;
+  return fetchRemoteState()
+    .then((remote) => {
+      const wasFirst = !firstPullDone;
+      firstPullDone = true;
+      if (remote) {
+        const res = adoptMerged(remote, "pull");
+        if (res.differsFromRemote || pendingPush) schedulePush(60);
+        else if (!pendingPush) setSyncStatus("synced");
+      } else if (pendingPush || wasFirst) {
+        schedulePush(60);
+      } else {
+        setSyncStatus("synced");
       }
+      return true;
     })
-    .catch(() => {});
+    .catch(() => {
+      setSyncStatus("offline");
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(() => { pullFromSupabase(); if (pendingPush) pushToSupabase(); }, 5000);
+      return false;
+    })
+    .finally(() => { pullInFlight = false; });
+}
+function pushToSupabase() {
+  if (!SUPABASE_ON || pushInFlight) return Promise.resolve(false);
+  if (!firstPullDone) {
+    /* Pehla pull complete hue bina kabhi write nahi — naya phone purana data nahi udayega */
+    pendingPush = true;
+    setSyncStatus("sending");
+    return pullFromSupabase().then(() => pendingPush ? pushToSupabase() : true);
+  }
+  pushInFlight = true;
+  const versionAtStart = stateVersion;
+  setSyncStatus(navigator.onLine === false ? "offline" : "sending");
+  return fetchRemoteState()
+    .then((remote) => {
+      if (remote) adoptMerged(remote, "push-merge");
+      state._origin = ORIGIN_ID;
+      return fetchWithTimeout(sbUrl(), {
+        method: "POST",
+        headers: sbHeaders({ "Prefer": "resolution=merge-duplicates,return=minimal" }),
+        body: JSON.stringify([{ id: "main", data: state, updated_at: new Date().toISOString() }])
+      });
+    })
+    .then((r) => {
+      if (!r.ok) throw new Error("push " + r.status);
+      if (stateVersion === versionAtStart) {
+        pendingPush = false;
+        setSyncStatus("synced");
+      } else {
+        schedulePush(120);
+      }
+      return true;
+    })
+    .catch(() => {
+      pendingPush = true;
+      setSyncStatus("offline");
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(pushToSupabase, 5000);
+      return false;
+    })
+    .finally(() => { pushInFlight = false; updateSyncUi(); });
 }
 if (SUPABASE_ON) {
   pullFromSupabase();
   setInterval(pullFromSupabase, CFG.pollMs || 3000);
+  window.addEventListener("online", () => { pullFromSupabase(); if (pendingPush) pushToSupabase(); });
+  window.addEventListener("offline", () => setSyncStatus("offline"));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") {
+      pullFromSupabase();
+      if (pendingPush) pushToSupabase();
+      if (typeof requestWakeLock === "function") requestWakeLock();
+    }
+  });
 }
 
 /* ---------------- Customer identity / cart ---------------- */
@@ -223,6 +475,7 @@ let cartName = "", cartNote = "";
 let serviceType = null;
 let editingDishId = null;
 let cartJustAdded = false;
+let qrTableVisitor = false;
 
 /* ---------------- Helpers ---------------- */
 const $ = (sel) => document.querySelector(sel);
@@ -258,19 +511,53 @@ function isSameDay(a, b) {
   const x = new Date(a), y = new Date(b);
   return x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
 }
+function orderEtaAt(order) {
+  if (order.etaAt) return order.etaAt;
+  if (order.acceptedAt && order.processingMinutes) return order.acceptedAt + order.processingMinutes * 60000;
+  return null;
+}
+function remainingMs(order) {
+  const eta = orderEtaAt(order);
+  return eta ? eta - Date.now() : null;
+}
 function remainingMinutes(order) {
-  if (!order.acceptedAt || !order.processingMinutes) return null;
-  return Math.max(0, Math.ceil(order.processingMinutes - (Date.now() - order.acceptedAt) / 60000));
+  const ms = remainingMs(order);
+  return ms === null ? null : Math.max(0, Math.ceil(ms / 60000));
 }
 function readyClock(order) {
-  if (!order.acceptedAt || !order.processingMinutes) return "";
-  return fmtTime(order.acceptedAt + order.processingMinutes * 60000);
+  const eta = orderEtaAt(order);
+  return eta ? fmtTime(eta) : "";
+}
+function isLate(order) {
+  const ms = remainingMs(order);
+  return order.status === "preparing" && ms !== null && ms < 0;
 }
 function countdownText(order) {
-  const rem = remainingMinutes(order);
-  if (rem === null) return "";
-  if (rem <= 0) return "Bas kuch hi pal mein ready ho jayega";
-  return "lagbhag " + rem + " minute aur";
+  const ms = remainingMs(order);
+  if (ms === null) return "";
+  if (ms <= 0) {
+    const lateMin = Math.floor(-ms / 60000);
+    return lateMin >= 1
+      ? "Thoda late ho raha hai — " + lateMin + " minute upar ho gaya, bas ready hone wala hai"
+      : "Bas kuch hi pal mein ready ho jayega";
+  }
+  const totalSec = Math.ceil(ms / 1000);
+  const mm = Math.floor(totalSec / 60), ss = totalSec % 60;
+  const clock = mm + ":" + String(ss).padStart(2, "0");
+  return "lagbhag " + Math.ceil(ms / 60000) + " minute aur (" + clock + ")";
+}
+function touchOrder(o) { o.updatedAt = Date.now(); }
+function orderNumber(o) {
+  const sorted = state.orders.slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  const idx = sorted.findIndex((x) => x.id === o.id);
+  return "#" + (idx >= 0 ? idx + 1 : "?");
+}
+function orderLabel(o) { return orderNumber(o) + (o.code ? " • " + o.code : ""); }
+function categoryOptions(dish) {
+  const cat = dish ? dish.cat : "";
+  if (cat === "Breads") return { spice: false, addons: ADDONS.filter((a) => a.name === "Extra Butter") };
+  if (cat === "Desserts & Drinks") return { spice: false, addons: [] };
+  return { spice: true, addons: ADDONS };
 }
 function dishImg(d, cls) {
   if (!d || !d.img) return "";
@@ -320,7 +607,8 @@ function processingTimeBox(order) {
     '<div class="big">Khana ban raha hai!</div>' +
     '<div class="count" data-countdown="' + order.id + '">' + esc(countdownText(order)) + "</div>" +
     '<div class="sub">Manager ne processing time diya hai: <b>' + order.processingMinutes +
-    " minute</b> • Ready hoga lagbhag <b>" + readyClock(order) + "</b></div></div>";
+    " minute</b> • Ready hoga lagbhag <b>" + readyClock(order) + "</b>" +
+    (isLate(order) ? ' • <b style="color:#ff9a86">Late chal raha hai</b>' : "") + "</div></div>";
 }
 
 /* ============================================================
@@ -348,9 +636,7 @@ function chooserHtml() {
         "</div>" +
       "</div>" +
       '<p class="chooser-footer fade-up" style="animation-delay:.34s">Pehle khao, payment nikalte samay — order seedha manager ke paas jata hai. 🔥</p>' +
-      '<p class="sync-note">' + (SUPABASE_ON
-        ? "Live sync ON hai — customer aur manager alag mobile par bhi chalega."
-        : "Demo mode: dono mode ek hi device ke alag tabs mein live sync honge.") + "</p>" +
+      '<p class="sync-note" data-sync-status>' + esc(syncStatusText()) + "</p>" +
     "</div></section>";
 }
 
@@ -359,24 +645,29 @@ function chooserHtml() {
    ============================================================ */
 function myOrders() {
   return state.orders
-    .filter((o) => o.customerToken === customerToken && o.status !== "cancelled")
+    .filter((o) => o.customerToken === customerToken)
     .sort((a, b) => b.createdAt - a.createdAt);
 }
+function activeMyOrders() {
+  return myOrders()
+    .filter((o) => o.status !== "paid" && o.status !== "cancelled")
+    .sort((a, b) => a.createdAt - b.createdAt);
+}
 function activeMyOrder() {
-  return myOrders().find((o) => o.status !== "paid") || null;
+  return activeMyOrders()[0] || null;
 }
 function cartCount() { return cart.reduce((s, c) => s + c.qty, 0); }
 function cartSubtotal() { return cart.reduce((s, c) => s + c.lineTotal, 0); }
 
 function topbarHtml(kind) {
-  const active = myOrders().filter((o) => o.status !== "paid").length;
+  const active = activeMyOrders().length;
   let tabs = "";
   if (kind === "customer") {
     tabs = '<nav class="top-tabs">' +
       '<button data-action="cust-tab" data-tab="menu" class="' + (custTab === "menu" ? "active" : "") + '">' + icon("utensils", "sm") + ' Menu</button>' +
       '<button data-action="cust-tab" data-tab="orders" class="' + (custTab === "orders" ? "active" : "") + '">' + icon("package", "sm") + ' Mere Orders' +
         (active ? '<em class="badge">' + active + "</em>" : "") + "</button>" +
-      '<button data-action="choose-manager">' + icon("shield", "sm") + ' Manager Mode</button>' +
+      (qrTableVisitor ? "" : '<button data-action="choose-manager">' + icon("shield", "sm") + ' Manager Mode</button>') +
     "</nav>";
   }
   return '<header class="topbar"><div class="topbar-inner">' +
@@ -384,37 +675,45 @@ function topbarHtml(kind) {
     (kind === "customer"
       ? '<span class="mode-pill customer">Customer Mode</span>'
       : '<span class="mode-pill manager">Manager / Staff</span>') +
-    '<button class="btn btn-ghost" data-action="switch-mode">' + icon("refresh", "sm") + ' Mode Badlo</button>' +
+    '<span class="sync-pill" data-sync-status>' + esc(syncStatusText()) + "</span>" +
+    (qrTableVisitor && kind === "customer" ? "" :
+      '<button class="btn btn-ghost" data-action="switch-mode">' + icon("refresh", "sm") + ' Mode Badlo</button>') +
     (kind === "manager"
       ? '<button class="btn btn-ghost" data-action="mgr-lock">' + icon("lock", "sm") + ' Lock</button>' : "") +
     "</div>" + tabs + "</header>";
 }
 
 function prepBannerHtml() {
-  const o = activeMyOrder();
+  const actives = activeMyOrders();
+  const o = actives[0];
   if (!o) return "";
+  const moreNote = actives.length > 1
+    ? '<div class="prep-sub"><b>' + actives.length + " order chal rahe hain</b> — ye sabse pehla wala hai, baaki Mere Orders mein dekho.</div>"
+    : "";
+  const sendingNote = SUPABASE_ON && (pendingPush || !firstPullDone)
+    ? '<div class="prep-sub" data-sync-status>' + esc(syncStatusText()) + "</div>" : "";
   let cls = "", big = "", extra = "";
   if (o.status === "new") {
     big = icon("send") + " Order manager ke paas gaya hai";
-    extra = '<div class="prep-sub">Table ' + o.table + " • " + esc(o.code) +
+    extra = '<div class="prep-sub">Table ' + o.table + " • " + esc(orderLabel(o)) +
       " — staff accept karte hi yahan processing time bada-bada dikhega.</div>";
   } else if (o.status === "preparing") {
     cls = " preparing";
     big = icon("chef") + " Khana ban raha hai";
     extra = '<div class="prep-count" data-countdown="' + o.id + '">' + esc(countdownText(o)) + "</div>" +
       '<div class="prep-sub">Manager ne processing time diya hai: <b>' + o.processingMinutes +
-      " minute</b> • Ready hoga lagbhag <b>" + readyClock(o) + "</b> • Table " + o.table + " • " + esc(o.code) + "</div>";
+      " minute</b> • Ready hoga lagbhag <b>" + readyClock(o) + "</b> • Table " + o.table + " • " + esc(orderLabel(o)) + "</div>";
   } else if (o.status === "ready") {
     cls = " ready";
     big = icon("bell") + " Khana ready hai!";
-    extra = '<div class="prep-sub">Table ' + o.table + " • " + esc(o.code) +
+    extra = '<div class="prep-sub">Table ' + o.table + " • " + esc(orderLabel(o)) +
       " — mazze se khao, paise jaate samay dena.</div>";
   } else if (o.status === "payment_pending") {
     big = icon("wallet") + " Payment Pending — " + money(o.total);
-    extra = '<div class="prep-sub">Table ' + o.table + " • " + esc(o.code) +
+    extra = '<div class="prep-sub">Table ' + o.table + " • " + esc(orderLabel(o)) +
       " — nikalte samay counter par paise de dena.</div>";
   }
-  return '<div class="prep-banner' + cls + '"><div class="big">' + big + "</div>" + extra +
+  return '<div class="prep-banner' + cls + '"><div class="big">' + big + "</div>" + extra + moreNote + sendingNote +
     trackerHtml(o) + "</div>";
 }
 
@@ -502,10 +801,14 @@ function customerOrdersHtml() {
     '<h3 class="section-title">' + icon("package") + ' Mere Orders</h3>' +
     (orders.length ? orders.map((o) =>
       '<article class="order-card"><div class="order-head">' +
-        '<span class="order-code">' + icon("receipt") + esc(o.code) + " • Table " + o.table + "</span>" +
+        '<span class="order-code">' + icon("receipt") + esc(orderLabel(o)) + " • Table " + o.table + "</span>" +
         '<span class="status-pill ' + o.status + '">' + STATUS_LABEL[o.status] + "</span></div>" +
-        trackerHtml(o) +
-        processingTimeBox(o) +
+        (o.status === "cancelled"
+          ? '<div class="time-box cancelled-box"><div class="big">Order cancel hua</div>' +
+            '<div class="sub">Order cancel hua, staff se baat karein.</div></div>'
+          : trackerHtml(o) + processingTimeBox(o) +
+            (SUPABASE_ON && (pendingPush || !firstPullDone)
+              ? '<div class="prep-sub" data-sync-status>' + esc(syncStatusText()) + "</div>" : "")) +
         (o.status === "new" ? '<div class="time-box"><div class="big">Order gaya hai</div>' +
           '<div class="sub">Staff accept karte hi yahan processing time bada-bada dikhega.</div></div>' : "") +
         (o.status === "ready" ? '<div class="time-box"><div class="big">Khana ready hai!</div>' +
@@ -542,19 +845,50 @@ function customerHtml() {
 /* ============================================================
    SHEETS: dish / cart / service / success
    ============================================================ */
+let sheetIsOpen = false;
+let sheetHistoryPushed = false;
 function sheetWrap(inner) {
+  const animate = !sheetIsOpen;
   return '<div class="modal" role="dialog" aria-modal="true">' +
     '<div class="modal-backdrop" data-action="close-modal"></div>' +
-    '<div class="sheet"><div class="sheet-grab"></div>' +
+    '<div class="sheet' + (animate ? "" : " sheet-no-anim") + '"><div class="sheet-grab"></div>' +
     '<button class="close-x" data-action="close-modal" aria-label="Band karo">' + icon("x", "sm") + "</button>" +
     inner + "</div></div>";
 }
-function closeModal() { $("#modalRoot").innerHTML = ""; modalDish = null; serviceType = null; }
+function setSheetHtml(html) {
+  const root = $("#modalRoot");
+  const oldSheet = root.querySelector(".sheet");
+  const scrollTop = oldSheet ? oldSheet.scrollTop : 0;
+  const wasOpen = sheetIsOpen;
+  root.innerHTML = html;
+  sheetIsOpen = true;
+  const sheet = root.querySelector(".sheet");
+  if (sheet && wasOpen) sheet.scrollTop = scrollTop;
+  if (!wasOpen && !sheetHistoryPushed) {
+    try { history.pushState({ angaaraSheet: true }, ""); sheetHistoryPushed = true; } catch (e) {}
+  }
+}
+function closeModal(fromPop) {
+  const wasOpen = sheetIsOpen;
+  $("#modalRoot").innerHTML = "";
+  modalDish = null; serviceType = null; sheetIsOpen = false;
+  if (wasOpen && sheetHistoryPushed && !fromPop) {
+    sheetHistoryPushed = false;
+    try { history.back(); } catch (e) {}
+  } else if (fromPop) {
+    sheetHistoryPushed = false;
+  }
+}
+window.addEventListener("popstate", () => {
+  if (sheetIsOpen) closeModal(true);
+});
 
 function openDish(id) {
   modalDish = state.menu.find((d) => d.id === id);
   if (!modalDish || modalDish.soldOut) return;
-  modalQty = 1; modalSpice = SPICE[1]; modalAddons = []; modalNote = "";
+  modalQty = 1;
+  modalSpice = categoryOptions(modalDish).spice ? SPICE[1] : "";
+  modalAddons = []; modalNote = "";
   renderDishSheet();
 }
 function modalUnitPrice() {
@@ -562,23 +896,26 @@ function modalUnitPrice() {
 }
 function renderDishSheet() {
   const d = modalDish;
-  $("#modalRoot").innerHTML = sheetWrap(
+  const opts = categoryOptions(d);
+  const addonList = opts.addons;
+  setSheetHtml(sheetWrap(
     '<div class="sheet-photo">' + dishImg(d) + vegBadge(d) +
       (d.bestseller ? '<span class="best-badge">' + icon("star") + "BESTSELLER</span>" : "") + "</div>" +
     "<h2>" + esc(d.name) + "</h2>" +
     '<p class="dish-desc">' + esc(d.desc) + " • " + (d.veg ? "Veg" : "Non-veg") + "</p>" +
     '<div class="price">' + money(d.price) + "</div>" +
-    '<div class="opt-label">' + icon("flame") + ' Spice level</div>' +
-    '<div class="opt-row">' + SPICE.map((s) =>
-      '<button class="opt' + (s === modalSpice ? " active" : "") + '" data-action="spice" data-spice="' + esc(s) + '">' + esc(s) + "</button>"
-    ).join("") + "</div>" +
-    '<div class="opt-label">' + icon("plus") + ' Add-ons</div>' +
-    ADDONS.map((a, i) =>
+    (opts.spice
+      ? '<div class="opt-label">' + icon("flame") + ' Spice level</div>' +
+        '<div class="opt-row">' + SPICE.map((s) =>
+          '<button class="opt' + (s === modalSpice ? " active" : "") + '" data-action="spice" data-spice="' + esc(s) + '">' + esc(s) + "</button>"
+        ).join("") + "</div>"
+      : "") +
+    (addonList.length ? '<div class="opt-label">' + icon("plus") + ' Add-ons</div>' : "") +
+    addonList.map((a) => { const i = ADDONS.indexOf(a); return (
       '<label class="addon-row"><span class="grow">' + esc(a.name) + "</span>" +
       (a.price ? "<b>" + money(a.price) + '</b>' : '<span class="free">Free</span>') +
       '<input type="checkbox" data-addon="' + i + '"' +
-      (modalAddons.some((x) => x.name === a.name) ? " checked" : "") + "></label>"
-    ).join("") +
+      (modalAddons.some((x) => x.name === a.name) ? " checked" : "") + "></label>"); }).join("") +
     '<label class="lbl" for="kitchenNote">Kitchen ke liye note</label>' +
     '<input class="field" id="kitchenNote" placeholder="Jaise: kam mirchi, bina pyaaz…" value="' + esc(modalNote) + '">' +
     '<div class="qty-row">' +
@@ -588,7 +925,7 @@ function renderDishSheet() {
     "</div>" +
     '<button class="btn btn-orange btn-block pulse" id="addToCartBtn" data-action="add-to-cart">' +
       icon("cart", "sm") + " Cart mein daalo • " + money(modalUnitPrice() * modalQty) + "</button>"
-  );
+  ));
   $$("#modalRoot [data-addon]").forEach((c) => c.onchange = () => {
     const a = ADDONS[parseInt(c.dataset.addon, 10)];
     modalAddons = c.checked ? modalAddons.concat([a]) : modalAddons.filter((x) => x.name !== a.name);
@@ -598,10 +935,14 @@ function renderDishSheet() {
   $("#kitchenNote").addEventListener("input", (e) => { modalNote = e.target.value; });
 }
 function flyToCart(fromEl) {
+  const rect = fromEl && fromEl.getBoundingClientRect ? fromEl.getBoundingClientRect() : fromEl;
+  flyToCartRect(rect);
+}
+function flyToCartRect(a) {
   try {
     const bar = $("#cartBar");
-    if (!fromEl || !bar) return;
-    const a = fromEl.getBoundingClientRect(), b = bar.getBoundingClientRect();
+    if (!a || !bar) return;
+    const b = bar.getBoundingClientRect();
     const dot = document.createElement("div");
     dot.className = "fly-dot";
     dot.style.left = (a.left + a.width / 2 - 10) + "px";
@@ -628,6 +969,7 @@ function addLineToCart(d, qty, spice, addons, note) {
   setTimeout(() => { cartJustAdded = false; const b = $("#cartBar"); if (b) b.classList.remove("bounce"); }, 600);
 }
 
+let cartWarning = "";
 function openCart() { renderCartSheet(); }
 function renderCartSheet() {
   const sub = cartSubtotal(), gst = Math.round(sub * GST_RATE), total = sub + gst;
@@ -635,7 +977,7 @@ function renderCartSheet() {
     '<div class="cart-line">' +
       (c.img ? '<img src="' + esc(c.img) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : "") +
       '<div class="grow"><b>' + esc(c.name) + "</b>" +
-        '<div class="cart-meta">' + esc(c.spice) +
+        '<div class="cart-meta">' + esc(c.spice || "") +
         (c.addons.length ? " • +" + c.addons.map((a) => esc(a.name)).join(", ") : "") +
         (c.note ? " • “" + esc(c.note) + "”" : "") +
         " • " + money(c.lineTotal / c.qty) + " / plate</div>" +
@@ -649,8 +991,9 @@ function renderCartSheet() {
   const tables = Array.from({ length: 12 }, (_, i) => i + 1).map((t) =>
     '<button class="table-btn' + (t === selectedTable ? " active" : "") + '" data-action="table" data-table="' + t + '">' + t + "</button>"
   ).join("");
-  $("#modalRoot").innerHTML = sheetWrap(
-    "<h2>Tumhara Cart</h2>" + lines +
+  setSheetHtml(sheetWrap(
+    "<h2>Tumhara Cart</h2>" +
+    (cartWarning ? '<div class="cart-warning">' + esc(cartWarning) + "</div>" : "") + lines +
     (cart.length
       ? '<div class="opt-label">' + icon("utensils") + ' Khana kis table par chahiye?</div>' +
         '<div class="table-grid">' + tables + "</div>" +
@@ -667,7 +1010,7 @@ function renderCartSheet() {
         '<button class="btn btn-orange btn-block pulse" data-action="place-order"' + (selectedTable ? "" : " disabled") + ">" +
           icon("send", "sm") + (selectedTable ? " Order Karo → Table " + selectedTable : " Pehle table number chuno") + "</button>"
       : "")
-  );
+  ));
   const n = $("#custName"), nt = $("#orderNote");
   if (n) n.addEventListener("input", (e) => { cartName = e.target.value; });
   if (nt) nt.addEventListener("input", (e) => { cartNote = e.target.value; });
@@ -681,8 +1024,39 @@ function changeCartQty(key, delta) {
   else line.lineTotal = unit * line.qty;
   saveCart(); renderCartSheet(); renderAll();
 }
+function recheckCart() {
+  const problems = [];
+  let changed = false;
+  cart = cart.filter((c) => {
+    const d = state.menu.find((x) => x.id === c.dishId);
+    if (!d) { problems.push(c.name + " ab menu mein nahi hai, cart se hata diya"); changed = true; return false; }
+    if (d.soldOut) { problems.push(d.name + " sold out ho gaya, cart se hata diya"); changed = true; return false; }
+    const opts = categoryOptions(d);
+    if (!opts.spice && c.spice) { c.spice = ""; changed = true; }
+    const allowedAddons = c.addons.filter((a) => opts.addons.some((x) => x.name === a.name));
+    if (allowedAddons.length !== c.addons.length) { c.addons = allowedAddons; changed = true; }
+    const unit = d.price + c.addons.reduce((sum, a) => sum + a.price, 0);
+    if (c.price !== d.price) {
+      problems.push(d.name + " ka price badal gaya: " + money(c.price) + " → " + money(d.price));
+      c.price = d.price; changed = true;
+    }
+    const newTotal = unit * c.qty;
+    if (c.lineTotal !== newTotal) { c.lineTotal = newTotal; changed = true; }
+    return true;
+  });
+  if (changed) saveCart();
+  return problems;
+}
 function placeOrder() {
   if (!cart.length || !selectedTable) return;
+  const problems = recheckCart();
+  if (problems.length) {
+    cartWarning = problems.join(". ") + ". Naya total dekh kar phir Order dabao.";
+    renderCartSheet();
+    renderAll();
+    return;
+  }
+  cartWarning = "";
   const sub = cartSubtotal(), gst = Math.round(sub * GST_RATE);
   const order = {
     id: uid("ord_"),
@@ -695,21 +1069,22 @@ function placeOrder() {
     })),
     subtotal: sub, gst: gst, total: sub + gst,
     status: "new", customerToken: customerToken,
-    createdAt: Date.now(), acceptedAt: null, processingMinutes: null,
+    createdAt: Date.now(), updatedAt: Date.now(), acceptedAt: null, processingMinutes: null, etaAt: null,
     readyAt: null, paymentPendingAt: null, paidAt: null
   };
   state.orders.push(order);
   cart = []; cartNote = ""; saveCart(); saveState();
   confetti();
-  $("#modalRoot").innerHTML = sheetWrap(
+  setSheetHtml(sheetWrap(
     '<div class="success-box">' +
       '<div class="success-ring">' + icon("check") + "</div>" +
       "<h2>Order gaya!</h2>" +
-      '<div class="order-code-big">' + esc(order.code) + " • Table " + order.table + "</div>" +
+      '<div class="order-code-big">' + esc(orderLabel(order)) + " • Table " + order.table + "</div>" +
       '<p class="note">Order seedha manager ke paas gaya hai. Staff accept karte hi tumhe processing time dikhega — khana kha ke jaate samay paise dena.</p>' +
+      (SUPABASE_ON ? '<p class="sync-note" data-sync-status>' + esc(syncStatusText()) + "</p>" : "") +
       '<button class="btn btn-orange btn-block" data-action="success-ok" style="margin-top:18px">' +
         icon("package", "sm") + " Mera Order Dekho</button></div>"
-  );
+  ));
   renderAll();
 }
 
@@ -718,13 +1093,13 @@ function openService(type) {
   const tables = Array.from({ length: 12 }, (_, i) => i + 1).map((t) =>
     '<button class="table-btn' + (t === selectedTable ? " active" : "") + '" data-action="svc-table" data-table="' + t + '">' + t + "</button>"
   ).join("");
-  $("#modalRoot").innerHTML = sheetWrap(
+  setSheetHtml(sheetWrap(
     "<h2>" + SERVICE_LABEL[type] + "</h2>" +
     '<div class="opt-label">' + icon("utensils") + ' Apna table number chuno</div>' +
     '<div class="table-grid">' + tables + "</div>" +
     '<button class="btn btn-orange btn-block" data-action="svc-send" style="margin-top:20px"' + (selectedTable ? "" : " disabled") + ">" +
       icon("send", "sm") + (selectedTable ? " Bhejo → Table " + selectedTable : " Pehle table chuno") + "</button>"
-  );
+  ));
 }
 
 /* ============================================================
@@ -806,8 +1181,8 @@ function mgrOrderCard(o) {
   } else if (o.status === "preparing") {
     actions = processingTimeBox(o) +
       '<div class="accept-row">' +
-        '<label class="mins-field">' + icon("timer") + " Naya time " +
-          '<input type="number" min="1" max="180" value="' + o.processingMinutes + '" id="updmins-' + o.id + '"> minute</label>' +
+        '<label class="mins-field">' + icon("timer") + " Ab se kitne minute " +
+          '<input type="number" min="1" max="180" value="' + (remainingMinutes(o) || o.processingMinutes) + '" id="updmins-' + o.id + '"> minute</label>' +
         '<button class="action-btn time" data-action="update-time" data-id="' + o.id + '">' + icon("refresh", "sm") + " Time Update Karo</button>" +
         '<button class="action-btn ready" data-action="ready" data-id="' + o.id + '">' + icon("bell", "sm") + " Khana Ready — Customer ko batao</button></div>";
   } else if (o.status === "ready") {
@@ -818,7 +1193,8 @@ function mgrOrderCard(o) {
       icon("receipt", "sm") + " Paid — Bill Save Karo (" + money(o.total) + ")</button></div>";
   }
   return '<article class="order-card"><div class="order-head">' +
-    '<span class="order-code">' + icon("utensils") + "Table " + o.table + " • " + esc(o.code) +
+    '<span class="order-code">' + icon("utensils") + "Table " + o.table + " • " + esc(orderLabel(o)) +
+      (isLate(o) ? ' <span class="late-flag">LATE</span>' : "") +
       (o.customerName ? " • " + esc(o.customerName) : "") + "</span>" +
     '<span class="status-pill ' + o.status + '">' + STATUS_LABEL[o.status] + "</span></div>" +
     '<div class="order-items">' + orderItemsHtml(o) + "</div>" +
@@ -865,9 +1241,19 @@ function mgrLiveHtml() {
 }
 function mgrPendingHtml() {
   const list = ordersByStatus(["payment_pending"]);
+  const byTable = {};
+  list.forEach((o) => { (byTable[o.table] = byTable[o.table] || []).push(o); });
+  const tables = Object.keys(byTable).map(Number).sort((a, b) => a - b);
   return '<h3 class="section-title">' + icon("wallet") + ' Payment Pending</h3>' +
-    '<p class="note">Khana ho gaya, customer nikalte samay paise dega. Paise milte hi Paid dabao — bill save ho jayega.</p>' +
-    (list.length ? list.map(mgrOrderCard).join("") : '<p class="empty">Koi payment pending nahi hai.</p>');
+    '<p class="note">Khana ho gaya, customer nikalte samay paise dega. Har table ka ek bill — paise milte hi har order par Paid dabao, bill save ho jayega.</p>' +
+    (list.length ? tables.map((t) => {
+      const orders = byTable[t];
+      const total = orders.reduce((sum, o) => sum + o.total, 0);
+      return '<div class="table-bill-head">' + icon("utensils") + " Table " + t +
+        ' <span>' + orders.length + (orders.length === 1 ? " order" : " orders") +
+        " • Kul bill " + money(total) + "</span></div>" +
+        orders.map(mgrOrderCard).join("");
+    }).join("") : '<p class="empty">Koi payment pending nahi hai.</p>');
 }
 function mgrBillsHtml() {
   const now = Date.now(), day = 86400000;
@@ -951,6 +1337,7 @@ function mgrMenuHtml() {
   return '<h3 class="section-title">' + icon("clipboard") + ' Menu Manage Karo</h3>' + form +
     '<div style="height:18px"></div>' + rows +
     '<p class="note">Price badalte hi customer menu mein naya price dikhega. Switch ON = dish Sold Out.</p>' +
+    mgrSettingsPanelsHtml() +
     '<div class="panel"><h3>' + icon("refresh") + ' Demo Data Reset</h3>' +
       '<p class="note">Saare orders, bills aur requests saaf ho jayenge, menu sample wala wapas aa jayega. PIN aur default time bacha rahega.</p>' +
       '<button class="btn" data-action="reset-demo" style="background:linear-gradient(135deg,#c0392b,#922b21);color:#fff;margin-top:12px">' +
@@ -972,7 +1359,6 @@ function managerHtml() {
   return topbarHtml("manager") +
     '<div class="wrap">' +
       mgrStatsHtml() +
-      mgrSettingsPanelsHtml() +
       '<div class="chips mgr-tabs">' + tabs.map(([v, ic, l, n]) =>
         '<button class="chip' + (mgrTab === v ? " active" : "") + '" data-action="mgr-tab" data-tab="' + v + '">' +
           icon(ic, "sm") + " " + l + (n ? ' <span class="count">' + n + "</span>" : "") + "</button>"
@@ -981,27 +1367,106 @@ function managerHtml() {
     "</div>";
 }
 
+/* Manager alerts: beep + vibrate + wake lock */
+let audioCtx = null;
+let wakeLock = null;
+function ensureAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+function beepNewOrder() {
+  ensureAudio();
+  if (!audioCtx) return;
+  try {
+    [880, 1174, 880].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = freq;
+      osc.type = "sine";
+      gain.gain.setValueAtTime(0.0001, audioCtx.currentTime + i * 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.22, audioCtx.currentTime + i * 0.22 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + i * 0.22 + 0.2);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + i * 0.22);
+      osc.stop(audioCtx.currentTime + i * 0.22 + 0.22);
+    });
+  } catch (e) {}
+}
+function requestWakeLock() {
+  if (mode !== "manager" || !mgrUnlocked) return;
+  if (!("wakeLock" in navigator)) return;
+  navigator.wakeLock.request("screen").then((lock) => {
+    wakeLock = lock;
+    lock.addEventListener("release", () => { wakeLock = null; });
+  }).catch(() => {});
+}
+function onNewOrdersArrived(newOrders) {
+  if (mode === "manager" && mgrUnlocked) {
+    beepNewOrder();
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    toast("Naya order aaya hai — Table " + newOrders[0].table);
+  }
+}
+
 /* ============================================================
    RENDER + EVENTS + INIT
    ============================================================ */
+function captureUiState() {
+  const inputs = {};
+  document.querySelectorAll("#app input, #app select, #app textarea").forEach((el) => {
+    if (!el.id) return;
+    inputs[el.id] = el.type === "checkbox" ? { checked: el.checked } : { value: el.value };
+  });
+  const rail = document.querySelector(".rail");
+  const sheet = document.querySelector("#modalRoot .sheet");
+  const active = document.activeElement;
+  return {
+    scrollY: window.scrollY,
+    railLeft: rail ? rail.scrollLeft : null,
+    sheetTop: sheet ? sheet.scrollTop : null,
+    inputs: inputs,
+    focusId: active && active.id ? active.id : null,
+    selStart: active && typeof active.selectionStart === "number" ? active.selectionStart : null,
+    selEnd: active && typeof active.selectionEnd === "number" ? active.selectionEnd : null
+  };
+}
+function restoreUiState(ui) {
+  Object.keys(ui.inputs).forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const saved = ui.inputs[id];
+    if (el.type === "checkbox") el.checked = !!saved.checked;
+    else if (document.activeElement !== el || el.value !== saved.value) el.value = saved.value;
+  });
+  const rail = document.querySelector(".rail");
+  if (rail && ui.railLeft !== null) rail.scrollLeft = ui.railLeft;
+  const sheet = document.querySelector("#modalRoot .sheet");
+  if (sheet && ui.sheetTop !== null) sheet.scrollTop = ui.sheetTop;
+  const topbar = document.querySelector(".topbar");
+  if (topbar) document.documentElement.style.setProperty("--topbar-h", topbar.offsetHeight + "px");
+  if (ui.focusId) {
+    const el = document.getElementById(ui.focusId);
+    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT")) {
+      el.focus({ preventScroll: true });
+      if (ui.selStart !== null) {
+        try { el.setSelectionRange(ui.selStart, ui.selEnd); } catch (e) {}
+      }
+    }
+  }
+  window.scrollTo(0, ui.scrollY);
+  updateSyncUi();
+}
 function renderAll() {
   const app = $("#app");
-  const scrollY = window.scrollY;
-  const activeId = document.activeElement && document.activeElement.id;
-  const selStart = activeId ? document.activeElement.selectionStart : null;
+  const ui = captureUiState();
   if (mode === "chooser") app.innerHTML = chooserHtml();
   else if (mode === "customer") app.innerHTML = customerHtml();
   else if (mode === "pin") app.innerHTML = pinGateHtml();
   else if (mode === "manager" && mgrUnlocked) app.innerHTML = managerHtml();
   bindDynamicInputs();
-  if (activeId && ["searchInput", "billSearch"].includes(activeId)) {
-    const el = document.getElementById(activeId);
-    if (el) {
-      el.focus();
-      try { el.setSelectionRange(selStart, selStart); } catch (e) {}
-      window.scrollTo(0, scrollY);
-    }
-  }
+  restoreUiState(ui);
 }
 function showMode(next) {
   mode = next;
@@ -1020,12 +1485,12 @@ function bindDynamicInputs() {
   $$("[data-price]").forEach((inp) => inp.onchange = () => {
     const d = state.menu.find((x) => x.id === inp.dataset.price);
     const v = parseInt(inp.value, 10);
-    if (d && v > 0) { d.price = v; saveState(); renderAll(); toast(d.name + " ka price " + money(v) + " ho gaya"); }
+    if (d && v > 0) { d.price = v; saveState({ menu: true }); renderAll(); toast(d.name + " ka price " + money(v) + " ho gaya"); }
   });
   $$("[data-soldout]").forEach((c) => c.onchange = () => {
     const d = state.menu.find((x) => x.id === c.dataset.soldout);
     if (d) {
-      d.soldOut = c.checked; saveState(); renderAll();
+      d.soldOut = c.checked; saveState({ menu: true }); renderAll();
       toast(c.checked ? d.name + " Sold Out" : d.name + " wapas available");
     }
   });
@@ -1035,7 +1500,9 @@ function tryPin() {
   if (!input) return;
   if (input.value.trim() === String(state.settings.pin)) {
     mgrUnlocked = true;
+    ensureAudio();
     showMode("manager");
+    requestWakeLock();
     toast("Manager mode khul gaya");
   } else {
     const err = $("#pinError");
@@ -1067,8 +1534,9 @@ document.addEventListener("click", (e) => {
   else if (action === "quick-add") {
     const d = state.menu.find((x) => x.id === id);
     if (d && !d.soldOut) {
-      addLineToCart(d, 1, SPICE[1], [], "");
-      flyToCart(el);
+      const rect = el.getBoundingClientRect();
+      addLineToCart(d, 1, categoryOptions(d).spice ? SPICE[1] : "", [], "");
+      flyToCartRect(rect);
       toast(d.name + " cart mein gaya!");
     }
   }
@@ -1079,8 +1547,10 @@ document.addEventListener("click", (e) => {
     if (!modalDish) return;
     const note = ($("#kitchenNote") || {}).value || "";
     const name = modalDish.name;
+    const rect = el.getBoundingClientRect();
     addLineToCart(modalDish, modalQty, modalSpice, modalAddons, note.trim());
     closeModal();
+    flyToCartRect(rect);
     toast(name + " cart mein gaya!");
   }
   else if (action === "open-cart") openCart();
@@ -1110,7 +1580,7 @@ document.addEventListener("click", (e) => {
     if (!selectedTable || !serviceType) return;
     state.serviceRequests.push({
       id: uid("req_"), table: selectedTable, type: serviceType,
-      status: "open", customerToken: customerToken, createdAt: Date.now()
+      status: "open", customerToken: customerToken, createdAt: Date.now(), updatedAt: Date.now()
     });
     saveState(); closeModal();
     toast("Request bhej di — Table " + selectedTable);
@@ -1128,6 +1598,7 @@ document.addEventListener("click", (e) => {
     if (!mins || mins < 1) mins = state.settings.defaultMinutes;
     mins = Math.min(180, mins);
     o.status = "preparing"; o.acceptedAt = Date.now(); o.processingMinutes = mins;
+    o.etaAt = o.acceptedAt + mins * 60000; touchOrder(o);
     saveState(); renderAll();
     toast("Accept ho gaya — customer ko " + mins + " minute dikh raha hai");
   }
@@ -1139,27 +1610,29 @@ document.addEventListener("click", (e) => {
     if (!mins || mins < 1) { toast("Sahi time daalo"); return; }
     mins = Math.min(180, mins);
     o.processingMinutes = mins;
+    o.etaAt = Date.now() + mins * 60000;
+    touchOrder(o);
     saveState(); renderAll();
-    toast("Time update ho gaya — customer ko ab " + mins + " minute dikh raha hai");
+    toast("Time update ho gaya — customer ko ab se " + mins + " minute dikh raha hai");
   }
   else if (action === "ready") {
     const o = findOrder(id);
     if (!o || o.status !== "preparing") return;
-    o.status = "ready"; o.readyAt = Date.now();
+    o.status = "ready"; o.readyAt = Date.now(); touchOrder(o);
     saveState(); renderAll();
     toast("Customer ko Ready ka signal gaya");
   }
   else if (action === "to-pending") {
     const o = findOrder(id);
     if (!o || o.status !== "ready") return;
-    o.status = "payment_pending"; o.paymentPendingAt = Date.now();
+    o.status = "payment_pending"; o.paymentPendingAt = Date.now(); touchOrder(o);
     saveState(); renderAll();
     toast("Order Payment Pending mein gaya");
   }
   else if (action === "paid") {
     const o = findOrder(id);
     if (!o || o.status !== "payment_pending") return;
-    o.status = "paid"; o.paidAt = Date.now();
+    o.status = "paid"; o.paidAt = Date.now(); touchOrder(o);
     saveState(); renderAll();
     toast("Paid! Bill Bills Record mein save ho gaya");
   }
@@ -1167,18 +1640,18 @@ document.addEventListener("click", (e) => {
     const o = findOrder(id);
     if (!o || o.status !== "new") return;
     if (!confirm("Order " + o.code + " (Table " + o.table + ") cancel karna hai?")) return;
-    o.status = "cancelled";
+    o.status = "cancelled"; touchOrder(o);
     saveState(); renderAll();
     toast("Order cancel ho gaya");
   }
   else if (action === "req-done") {
     const r = state.serviceRequests.find((x) => x.id === id);
-    if (r) { r.status = "done"; saveState(); renderAll(); }
+    if (r) { r.status = "done"; r.updatedAt = Date.now(); saveState(); renderAll(); }
   }
   else if (action === "save-default-mins") {
     const v = parseInt(($("#defaultMins") || {}).value, 10);
     if (v >= 1 && v <= 180) {
-      state.settings.defaultMinutes = v; saveState(); renderAll();
+      state.settings.defaultMinutes = v; saveState({ settings: true }); renderAll();
       toast("Default Average Time " + v + " minute set ho gaya");
     } else toast("1 se 180 ke beech ka time daalo");
   }
@@ -1188,7 +1661,7 @@ document.addEventListener("click", (e) => {
     if (!/^\d{4,8}$/.test(a)) { toast("PIN 4-8 digit ka hona chahiye"); return; }
     if (a !== b) { toast("Dono PIN match nahi kar rahe"); return; }
     state.settings.pin = a; state.settings.pinIsDefault = false;
-    saveState(); renderAll();
+    saveState({ settings: true }); renderAll();
     toast("PIN badal gaya — naya PIN yaad rakhna!");
   }
   else if (action === "edit-dish") {
@@ -1202,7 +1675,7 @@ document.addEventListener("click", (e) => {
     if (!confirm(d.name + " menu se delete karna hai?")) return;
     state.menu = state.menu.filter((x) => x.id !== id);
     if (editingDishId === id) editingDishId = null;
-    saveState(); renderAll();
+    saveState({ menu: true }); renderAll();
     toast(d.name + " delete ho gayi");
   }
   else if (action === "save-dish") {
@@ -1229,15 +1702,19 @@ document.addEventListener("click", (e) => {
       }, data));
       toast(name + " menu mein add ho gayi");
     }
-    saveState(); renderAll();
+    saveState({ menu: true }); renderAll();
   }
   else if (action === "reset-demo") {
     if (!confirm("Pakka reset karna hai? Saare orders aur bills saaf ho jayenge.")) return;
     const keepSettings = state.settings;
     state = defaultState();
     state.settings = keepSettings;
+    state._resetAt = Date.now();
+    state._menuUpdatedAt = Date.now();
+    state._settingsUpdatedAt = Date.now();
+    knownOrderIds = new Set();
     editingDishId = null; mgrTab = "live"; liveFilter = "sab";
-    saveState(); renderAll();
+    saveState({ menu: true, settings: true }); renderAll();
     toast("Demo reset ho gaya");
   }
 });
@@ -1250,5 +1727,22 @@ setInterval(() => {
   });
 }, 1000);
 
+/* QR entry: ?t=7 customer seedha, #manager PIN gate */
+(function initEntry() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const t = parseInt(params.get("t") || "", 10);
+    if (t >= 1 && t <= 12) {
+      qrTableVisitor = true;
+      selectedTable = t;
+      localStorage.setItem(TABLE_KEY, String(t));
+      mode = "customer";
+      custTab = "menu";
+    } else if (window.location.hash === "#manager") {
+      mode = mgrUnlocked ? "manager" : "pin";
+    }
+  } catch (e) {}
+})();
 renderAll();
-if (state._migrated) { delete state._migrated; saveState(); }
+if (mode === "pin") setTimeout(() => { const p = $("#pinInput"); if (p) p.focus(); }, 60);
+if (state._migrated) { delete state._migrated; saveState({ menu: true }); }
